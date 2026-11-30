@@ -54,7 +54,9 @@
       const l = { id: raw.id, chapter: raw.chapter, kind: raw.kind, subtitle: raw.subtitle || '' };
       if (raw.kind === 'les') {
         l.title = raw.title || `Woorden ${c.unit} ${raw.chapter}${raw.subtitle ? ` (${raw.subtitle})` : ''}`;
-        l.short = l.label = `${c.unit} ${raw.chapter}`;
+        // A chapter split in parts (e.g. grammar forms and example sentences) names each part with `short`.
+        l.short = raw.short || `${c.unit} ${raw.chapter}`;
+        l.label = `${c.unit} ${raw.chapter}${raw.short ? ` (${raw.short.toLowerCase()})` : ''}`;
       } else if (raw.kind === 'tekst') {
         l.title = raw.title || `Woorden tekst ${raw.id}`;
         l.short = `Tekst ${raw.id}`; l.label = raw.id;
@@ -65,7 +67,7 @@
       }
       l.words = raw.words.trim().split('\n').map(x => x.trim()).filter(Boolean).map((line, idx) => {
         const w = parseLine(line);
-        w.lesson = l.id; w.kind = l.kind; w.idx = idx; w.course = c.id; w.phrase = !!raw.phrases;
+        w.lesson = l.id; w.kind = l.kind; w.idx = idx; w.course = c.id; w.phrase = !!raw.phrases; w.form = !!raw.forms;
         // Latin keys stay unprefixed so progress saved before Greek existed still matches.
         w.key = (c.id === 'la' ? '' : c.id + '¦') + [w.la, w.note, w.extra].join('¦');
         return w;
@@ -227,9 +229,10 @@
   const NORM = { la: normLatin, gr: normGreek, fr: normFrench };
   const normForeign = s => NORM[C.id](s);
   const PRONOUNS = /^(?:(?:hij|zij|ze|het|ik|jij|je|wij|we|jullie|de|een|te|zich)\s+)+/;
-  function normDutch(s) {
+  // Verb forms keep their pronoun: "ik weet" and "jij weet" are different answers.
+  function normDutch(s, keepPronoun) {
     const t = stripMarks(s).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9'\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    return t.replace(PRONOUNS, '') || t;
+    return keepPronoun ? t : t.replace(PRONOUNS, '') || t;
   }
   function splitTop(s, seps) {
     const out = []; let depth = 0, cur = '';
@@ -270,7 +273,7 @@
       // A sentence is one answer; for a word, each comma-separated meaning counts on its own.
       for (const part of w.phrase ? [clean] : [clean, ...splitTop(clean, ',;')])
         for (const a of expandOptional(part))
-          for (const b of expandSlash(a)) { const n = normDutch(b); if (n) out.add(n); }
+          for (const b of expandSlash(a)) { const n = normDutch(b, w.form); if (n) out.add(n); }
     }
     dvCache.set(w, out);
     return out;
@@ -290,7 +293,7 @@
     lvCache.set(w, out);
     return out;
   }
-  const meaningKey = w => normDutch(w.senses.join(' ').replace(/\{[^}]*\}/g, ' '));
+  const meaningKey = w => normDutch(w.senses.join(' ').replace(/\{[^}]*\}/g, ' '), w.form);
 
   function lev(a, b) {
     if (Math.abs(a.length - b.length) > 2) return 3;
@@ -309,12 +312,14 @@
   }
 
   function checkDutch(input, w) {
-    const whole = normDutch(input);
+    const whole = normDutch(input, w.form);
     if (!whole) return { res: 'empty' };
     const vars = dutchVariants(w);
     if (vars.has(whole)) return { res: 'ok' };
-    const parts = input.split(/[,;/]|\s+of\s+/).map(normDutch).filter(Boolean);
+    const parts = input.split(/[,;/]|\s+of\s+/).map(p => normDutch(p, w.form)).filter(Boolean);
     if (parts.some(p => vars.has(p))) return { res: 'ok' };
+    // For verb forms one letter is the grammar being tested (zal/zou, -ai/-ais), so there is no "almost".
+    if (w.form) return { res: 'no' };
     for (const p of [whole, ...parts]) for (const v of vars) if (near(p, v)) return { res: 'almost' };
     return { res: 'no' };
   }
@@ -325,8 +330,9 @@
     if (w.course === 'gr' && !vars.has(n)) n = n.replace(GREEK_ARTICLE, '');
     if (vars.has(n)) return { res: 'ok' };
     for (const o of C.byMeaning.get(meaningKey(w)) || []) {
-      if (o.key !== w.key && (o.kind === 'perfecta') === (w.kind === 'perfecta') && foreignVariants(o).has(n)) return { res: 'ok', alt: o };
+      if (o.key !== w.key && (o.kind === 'perfecta') === (w.kind === 'perfecta') && o.form === w.form && foreignVariants(o).has(n)) return { res: 'ok', alt: o };
     }
+    if (w.form) return { res: 'no' };
     for (const v of vars) if (near(n, v)) return { res: 'almost' };
     return { res: 'no' };
   }
@@ -342,9 +348,9 @@
   }
   function buildOptions(item, pool) {
     const target = item.w;
-    const text = w => item.dir === 'la-nl' ? normDutch(meaningPlain(w)) : normForeign(w.la);
+    const text = w => item.dir === 'la-nl' ? normDutch(meaningPlain(w), w.form) : normForeign(w.la);
     const picked = [target];
-    const ok = c => !picked.some(p => overlaps(p, c) || text(p) === text(c)) && (c.kind === 'perfecta') === (target.kind === 'perfecta') && c.phrase === target.phrase;
+    const ok = c => !picked.some(p => overlaps(p, c) || text(p) === text(c)) && (c.kind === 'perfecta') === (target.kind === 'perfecta') && c.phrase === target.phrase && c.form === target.form;
     const near = C.words.filter(w => Math.abs(C.byId.get(w.lesson).chapter - C.byId.get(target.lesson).chapter) <= 2);
     for (const src of [pool, near, C.words]) {
       for (const c of shuffle(src.slice())) {
@@ -666,10 +672,10 @@
     const collator = new Intl.Collator({ gr: 'el', fr: 'fr' }[C.id] || 'nl', { sensitivity: 'base' });
     // A word can come back in later lessons, sometimes without its grammar note or with other wording.
     // Entries with the same spelling and note, or the same spelling and meaning, are one word.
-    // Whole sentences are not dictionary words; the Woordenlijst still has them.
+    // Whole sentences and verb forms are not dictionary words; the Woordenlijst still has them.
     const groups = [], byKey = new Map();
     for (const w of C.words) {
-      if (w.phrase) continue;
+      if (w.phrase || w.form) continue;
       const k = 'm¦' + w.la + '¦' + meaningPlain(w);
       let g = byKey.get(w.key) || byKey.get(k);
       if (!g) groups.push(g = []);
@@ -950,7 +956,7 @@
     return `<div class="card-static"><div class="card-face">${faceHTML(it, 'q')}</div></div>
       <form class="type-form" data-form="type" autocomplete="off">
         <input class="text-input ${cls}" id="answer" name="answer" aria-label="Jouw antwoord"
-          placeholder="${it.dir === 'la-nl' ? 'Typ de betekenis…' : it.w.phrase ? 'Typ de hele zin…' : C.typeHint}"
+          placeholder="${it.w.form ? (it.dir === 'la-nl' ? 'Typ de vorm met ik, jij, hij…' : 'Typ de vorm met je, tu, il…') : it.dir === 'la-nl' ? 'Typ de betekenis…' : it.w.phrase ? 'Typ de hele zin…' : C.typeHint}"
           autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
           value="${esc(it.typed || '')}" ${shown ? 'disabled' : ''}>
         ${shown ? '' : '<button class="btn btn-primary" type="submit">Check</button>'}
