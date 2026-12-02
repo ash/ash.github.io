@@ -559,7 +559,7 @@
       </section>
       <div class="section-head"><h2>Lessen</h2><p>Tik op ${C.single ? 'een les om hem' : 'een onderdeel om het'} te kiezen</p></div>
       ${LEGEND}
-      <div class="chapters${C.single ? ' compact' : ''}">${C.chapters.map(ch => ch.lessons.length === 1 ? singleChapterHTML(ch, sel) : chapterHTML(ch, sel)).join('')}</div>`;
+      <div class="chapters${C.single ? ' compact' : ''}">${C.chapters.map(ch => ch.lessons.length === 1 && ch.lessons[0].kind === 'les' ? singleChapterHTML(ch, sel) : chapterHTML(ch, sel)).join('')}</div>`;
   }
 
   function chapterHTML(ch, sel) {
