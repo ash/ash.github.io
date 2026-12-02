@@ -1,5 +1,6 @@
 // Woordenlijst Grieks per les (blz. 173–178), transcribed from img-greek/IMG_3672 … IMG_3677.
 // Lessons 12 and 13 are split per text (12A–12C, 13A–13B) following the "Woorden tekst" lists.
+// 15A comes from the "Woorden tekst 15A" box in the lesson itself.
 // Same line format as data.js:  greek [note] = meaning | sense 2 {italic remark}
 
 const GREEK_LESSONS_RAW = [
@@ -455,5 +456,26 @@ const GREEK_LESSONS_RAW = [
 δοκέω, aor. ἔδοξα [+ dat.] = (toe)schijnen (aan)
 κάλλιστος = mooist, zeer/heel mooi
 ἔτι = nog
+`},
+{ id: "15A", chapter: 15, kind: "tekst", words: `
+ἀφικνέομαι, aor. ἀφικόμην [εἰς + acc.] = (aan)komen (in), bereiken, arriveren
+ἐπιμελέομαι [+ gen.] = zorgen voor, zich bekommeren om
+ἔρχομαι, aor. ἦλθον = gaan, komen
+ἡ θυγάτηρ (θυγατρός) = dochter
+ἡ κόρη = meisje
+παρακελεύομαι [+ dat.] = aansporen
+τὸ εἷμα (εἵματος) = kleding(stuk) | {mv.} kleren, kleding
+ἐπιλανθάνομαι [+ gen.] = vergeten
+κεῖμαι = liggen
+γαμέομαι = trouwen {onderwerp: de vrouw}
+βούλομαι = willen
+ἐγείρομαι = wakker worden
+παρά [+ acc.] = naar {van personen}
+ὁ ποταμός = rivier
+ἄπειμι (inf. ἀπεῖναι) = afwezig zijn | verwijderd zijn
+δύναμαι = kunnen
+παρασκευάζω = klaarmaken, gereedmaken
+αἰδέομαι = {+ inf.} zich schamen om | {+ acc.} ontzag hebben voor, respecteren
+ἥδομαι [+ dat.] = blij zijn met, zich verheugen over
 `},
 ];
